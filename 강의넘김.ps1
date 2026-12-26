@@ -1848,7 +1848,7 @@ $timerTick.Add_Tick({
     }
 
     # 0-1) 페이지를 넘긴 뒤(2쪽): 아래 재생바는 보지 않는다. 맨 위 바가 다 차면 다음 강의로.
-    #      60초 넘게 그대로면 잘못 넘어간 것이니 왼쪽 화살표(<)로 돌아간다.
+    #      2쪽에서 막대가 안 차도 왼쪽 화살표(<)로 돌아가지 않고 그대로 기다린다.
     if ($script:page2) {
         if ($topFill -ge 0.97) { $script:greenStreak = $script:greenStreak + 1 } else { $script:greenStreak = 0 }
         if ($script:greenStreak -ge 2) {
@@ -1858,11 +1858,6 @@ $timerTick.Add_Tick({
             return
         }
         $tp = [int]($topFill * 100)
-        if ($tp -ne $script:lastTop) { $script:lastTop = $tp; $script:stall = 0 } else { $script:stall = $script:stall + 1 }
-        if ($script:stall -ge 30 -and ($null -ne $script:leftX) -and (In-Client $script:leftX $script:leftY)) {
-            Do-Left
-            return
-        }
         $lblStatus.Text = ("페이지 넘김 뒤 · 맨 위 {0}% · 다 차면 다음 강의로" -f $tp)
         return
     }
