@@ -235,7 +235,7 @@ public static class BarScanner
         public int bg;
         public bool topFound; public int topY; public int topX0; public int topX1;
         public double topFill; public double topGreen; public double topBlue;
-        public double topFillL;
+        public double topFillL; public double topFillR;
         public bool botFound; public int botY; public int botX0; public int botX1; public double botFill;
     }
 
@@ -415,6 +415,15 @@ public static class BarScanner
                 if (IsGreen(B, G, R, bg) || IsNavy(B, G, R, bg)) lf++;
             }
             res.topFillL = (double)lf / (double)(mid - bx0);
+            // 오른쪽 절반(퀴즈 몫)도 따로 잰다
+            int rf = 0;
+            for (int x = mid; x <= bx1; x++)
+            {
+                int i = bestY * stride + x * 3;
+                int B = p[i], G = p[i + 1], R = p[i + 2];
+                if (IsGreen(B, G, R, bg) || IsNavy(B, G, R, bg)) rf++;
+            }
+            res.topFillR = (double)rf / (double)(bx1 - mid + 1);
         }
 
         // ---- 아래 재생바 (주황 점) ----
@@ -1827,10 +1836,12 @@ $timerTick.Add_Tick({
 
     $topGreen = 0.0
     $topFill = 0.0
+    $topFillR = 0.0
     $botFill = -1.0
     if ($m.topFound) {
         $topFill = $m.topFill
         $topGreen = $m.topGreen
+        $topFillR = $m.topFillR
         if ($topFill -ge 0.97) {
             $lblTop.Text = ("맨 위 바: 다 참 (파랑 {0}% · 초록 {1}%) · y {2} ({3}~{4})" -f [int]($m.topBlue * 100), [int]($topGreen * 100), $m.topY, $m.topX0, $m.topX1)
         } else {
@@ -1850,6 +1861,7 @@ $timerTick.Add_Tick({
     # 0-1) 페이지를 넘긴 뒤(2쪽): 아래 재생바는 보지 않는다. 맨 위 바가 다 차면 다음 강의로.
     #      2쪽에서 막대가 안 차도 왼쪽 화살표(<)로 돌아가지 않고 그대로 기다린다.
     if ($script:page2) {
+        # 막대 전체(왼쪽 33:03 + 오른쪽 36:09)가 100% 다 차야 이 강의가 끝난 것이다.
         if ($topFill -ge 0.99) { $script:greenStreak = $script:greenStreak + 1 } else { $script:greenStreak = 0 }
         if ($script:greenStreak -ge 2) {
             $script:page2 = $false
@@ -1857,14 +1869,27 @@ $timerTick.Add_Tick({
             [void](Move-NextByScan)
             return
         }
+        # 오른쪽 절반(퀴즈 몫)만 차 있고 왼쪽 절반이 덜 찼으면, 아직 영상이 남은 것이다.
+        # 왼쪽 화살표(<)로 1쪽에 돌아가 이어서 채운다.
+        if ($m.topFound -and ($m.topFillL -lt 0.99) -and ($topFillR -ge 0.99)) {
+            $script:leftStreak = $script:leftStreak + 1
+            if ($script:leftStreak -ge 2) {
+                $script:leftStreak = 0
+                if (($null -ne $script:leftX) -and (In-Client $script:leftX $script:leftY)) {
+                    $script:page2 = $false
+                    Do-Left
+                    return
+                }
+            }
+        } else { $script:leftStreak = 0 }
         $tp = [int]($topFill * 100)
-        $lblStatus.Text = ("페이지 넘김 뒤 · 맨 위 {0}% · 다 차면 다음 강의로" -f $tp)
+        $lblStatus.Text = ("페이지 넘김 뒤 · 맨 위 {0}% (왼쪽 {1}% · 오른쪽 {2}%) · 다 차면 다음 강의로" -f $tp, [int]($m.topFillL * 100), [int]($topFillR * 100))
         return
     }
 
     # 0) 왼쪽 화살표로 돌아와 채우는 중: 맨 위 바가 다 차면 다시 오른쪽 화살표(>)를 누른다
     if ($script:waitFill) {
-        $filled = ($topGreen -ge 0.97) -or ($topFill -ge 0.99)
+        $filled = ($m.topFound -and ($m.topFillL -ge 0.99)) -or ($topFill -ge 0.99)
         if ($filled) {
             if (($null -eq $script:arrowX) -or (-not (In-Client $script:arrowX $script:arrowY))) {
                 $lblStatus.Text = '다 찼지만 오른쪽 화살표 자리가 안 맞습니다. ① 로 다시 잡아 주세요. (누르지 않음)'
