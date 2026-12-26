@@ -1581,38 +1581,55 @@ function Move-NextByScan {
                 return $false
             }
         }
-        $lblStatus.Text = '목차를 맨 위로 올리는 중...'
+        $lblStatus.Text = '목차에서 다음 차시를 찾는 중...'
         $lblStatus.Refresh()
         [System.Windows.Forms.Application]::DoEvents()
-        Scroll-TocList 40
         $hit = $null
         $pitch = 0
         $lastSig = ''
         $sameStreak = 0
-        for ($n = 0; $n -lt 30; $n++) {
+        $dir = 0
+        for ($n = 0; $n -lt 40; $n++) {
             $bmp = Capture-Client
             $t = [AutoFinder]::FindToc($bmp)
             $bmp.Dispose()
+            $sig = ''
             if ($t.Open -and $t.Rows.Length -gt 0) {
                 $pitch = $t.Pitch
-                # 지금 보는 줄(진행 중)의 바로 다음 줄만 누른다. 보는 줄 자신은 절대 누르지 않는다.
-                if ($t.Next -ge 0 -and $t.Next -lt $t.Rows.Length) { $hit = $t.Rows[$t.Next]; break }
-                if ($t.Cur -ge 0 -and $t.Cur -ge ($t.Rows.Length - 1)) {
-                    # 지금 차시가 목록 맨 끝: 더 굴려도 새 줄이 없으면 마지막 차시다
-                    $sig = ''
-                    foreach ($r in $t.Rows) { $sig += ('{0:0.00};' -f $r.Fill) }
-                    if ($sig -eq $lastSig) { $sameStreak = $sameStreak + 1 } else { $sameStreak = 0; $lastSig = $sig }
-                    if ($sameStreak -ge 2) {
-                        $lblStatus.Text = '마지막 차시입니다. 다음 강의가 없어 여기서 멈춥니다.'
-                        Stop-Run
-                        return $false
+                foreach ($r in $t.Rows) { $sig += ('{0:0.00};' -f $r.Fill) }
+                # 기준 줄: 진행 중(덜 찬) 줄이 보이면 그 줄, 없으면 100% 찬 줄 중 맨 아래 줄
+                $cur = -1
+                for ($k = 0; $k -lt $t.Rows.Length; $k++) {
+                    if (($t.Rows[$k].Fill -ge 0.004) -and ($t.Rows[$k].Fill -lt 0.97)) { $cur = $k }
+                }
+                if ($cur -lt 0) {
+                    for ($k = 0; $k -lt $t.Rows.Length; $k++) {
+                        if ($t.Rows[$k].Fill -ge 0.97) { $cur = $k }
                     }
+                }
+                if ($cur -ge 0) {
+                    # 기준 줄 아래로 100%가 아닌 첫 줄을 누른다 (100% 찬 줄은 건너뛴다)
+                    for ($k = $cur + 1; $k -lt $t.Rows.Length; $k++) {
+                        if ($t.Rows[$k].Fill -lt 0.97) { $hit = $t.Rows[$k]; break }
+                    }
+                    if ($null -ne $hit) { break }
+                    $dir = -4
+                } elseif ($dir -eq 0) {
+                    $dir = 4
+                }
+            }
+            if ($dir -lt 0) {
+                if ($sig -eq $lastSig) { $sameStreak = $sameStreak + 1 } else { $sameStreak = 0; $lastSig = $sig }
+                if ($sameStreak -ge 2) {
+                    $lblStatus.Text = '마지막 차시입니다. 다음 강의가 없어 여기서 멈춥니다.'
+                    Stop-Run
+                    return $false
                 }
             }
             $lblStatus.Text = ("목록을 굴리며 다음 차시를 찾는 중... ({0})" -f ($n + 1))
             $lblStatus.Refresh()
             [System.Windows.Forms.Application]::DoEvents()
-            Scroll-TocList -4
+            Scroll-TocList $dir
         }
         if ($null -eq $hit) {
             $lblStatus.Text = '목록 끝까지 훑었지만 다음 차시 줄을 찾지 못했습니다. (누르지 않음)'
