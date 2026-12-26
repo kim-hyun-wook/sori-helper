@@ -1850,7 +1850,7 @@ $timerTick.Add_Tick({
     # 0-1) 페이지를 넘긴 뒤(2쪽): 아래 재생바는 보지 않는다. 맨 위 바가 다 차면 다음 강의로.
     #      2쪽에서 막대가 안 차도 왼쪽 화살표(<)로 돌아가지 않고 그대로 기다린다.
     if ($script:page2) {
-        if ($topFill -ge 0.97) { $script:greenStreak = $script:greenStreak + 1 } else { $script:greenStreak = 0 }
+        if ($topFill -ge 0.99) { $script:greenStreak = $script:greenStreak + 1 } else { $script:greenStreak = 0 }
         if ($script:greenStreak -ge 2) {
             $script:page2 = $false
             $script:greenStreak = 0
@@ -1864,7 +1864,7 @@ $timerTick.Add_Tick({
 
     # 0) 왼쪽 화살표로 돌아와 채우는 중: 맨 위 바가 다 차면 다시 오른쪽 화살표(>)를 누른다
     if ($script:waitFill) {
-        $filled = ($topGreen -ge 0.97) -or ($topFill -ge 0.985) -or ($m.botFound -and $botFill -ge 0.96)
+        $filled = ($topGreen -ge 0.97) -or ($topFill -ge 0.99)
         if ($filled) {
             if (($null -eq $script:arrowX) -or (-not (In-Client $script:arrowX $script:arrowY))) {
                 $lblStatus.Text = '다 찼지만 오른쪽 화살표 자리가 안 맞습니다. ① 로 다시 잡아 주세요. (누르지 않음)'
@@ -1882,7 +1882,7 @@ $timerTick.Add_Tick({
     }
 
     # 1) 강의가 끝났다: 맨 위 바 전체가 다 찼다 (파란 부분이 25:07 지점까지) (2초 연속일 때만)
-    $barDone = ($topFill -ge 0.97)
+    $barDone = ($topFill -ge 0.99)
     if ($barDone) { $script:greenStreak = $script:greenStreak + 1 } else { $script:greenStreak = 0 }
     if ($script:greenStreak -ge 2) {
         [void](Move-NextByScan)
@@ -1891,7 +1891,7 @@ $timerTick.Add_Tick({
 
     # 1-1) 맨 위 바의 왼쪽 절반(동영상 몫)이 다 찼고 전체는 아직 안 찼으면
     #      퀴즈가 있는 2쪽으로 화살표를 눌러 넘긴다. (3초 연속일 때만)
-    $leftDone = $m.topFound -and ($m.topFillL -ge 0.97) -and ($topFill -lt 0.97)
+    $leftDone = $m.topFound -and ($m.topFillL -ge 0.99) -and ($topFill -lt 0.99)
     if ($leftDone) { $script:leftStreak = $script:leftStreak + 1 } else { $script:leftStreak = 0 }
     if ($script:leftStreak -ge 2) {
         if (($null -ne $script:arrowX) -and (In-Client $script:arrowX $script:arrowY)) {
@@ -1901,27 +1901,9 @@ $timerTick.Add_Tick({
         }
     }
 
-    # 2) 이 영상이 끝나간다: 아래 재생바 주황 점이 끝에 닿았다 -> 화살표를 한 번 누른다
-    if ($m.botFound) {
-        if ($botFill -lt 0.5) { $script:arrowDone = $false }
-        if ((-not $script:arrowDone) -and (-not $script:waitFill) -and $botFill -ge 0.96 -and $topGreen -lt 0.97) {
-            $arrowOk = ($null -ne $script:arrowX) -and (In-Client $script:arrowX $script:arrowY)
-            if ($arrowOk) {
-                $dy = [Math]::Abs($script:arrowY - ($script:cliY + $m.botY))
-                if ($dy -gt ($script:cliH * 0.15)) { $arrowOk = $false }
-            }
-            if (-not $arrowOk) {
-                $lblStatus.Text = '재생바는 끝났지만 화살표 자리가 안 맞습니다. ① 로 다시 잡아 주세요. (누르지 않음)'
-                return
-            }
-            if ($script:arrowAuto -and (-not (Test-TocOpen))) {
-                $lblStatus.Text = '목차가 닫혀 있어 화살표 자리가 안 맞습니다. 목차를 열거나 자동으로 찾기를 다시 눌러 주세요. (누르지 않음)'
-                return
-            }
-            Do-Arrow
-            return
-        }
-    }
+    # 2) 아래 재생바는 판단에 쓰지 않는다.
+    #    (재생바 픽셀 측정이 부정확해 영상이 남았는데 넘기는 사고가 있었다.
+    #     영상이 끝났는지는 위쪽 진행 막대의 왼쪽(영상 몫)이 다 찼는지로만 본다.)
 
     $bfPct = 0
     if ($botFill -ge 0) { $bfPct = [int]($botFill * 100) }
