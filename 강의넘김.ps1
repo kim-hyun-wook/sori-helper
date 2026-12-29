@@ -1456,6 +1456,7 @@ function Fit-LectureWindow {
 
 # ---------- 클릭 ----------
 function Do-Arrow {
+    Write-Log ('ACTION arrow cycle=' + $script:cycle)
     [ClickHelper]::Click($script:arrowX, $script:arrowY)
     $script:cool = 20
     $script:armed = $false
@@ -1469,6 +1470,7 @@ function Do-Arrow {
 }
 
 function Do-Left {
+    Write-Log ('ACTION left cycle=' + $script:cycle)
     [ClickHelper]::Click($script:leftX, $script:leftY)
     $script:cool = 20
     $script:armed = $false
@@ -1639,6 +1641,7 @@ function Move-NextByScan {
         $cy = $script:cliY + $hit.ClickY
         $script:nextX = $cx; $script:nextY = $cy; $script:nextGap = $pitch
         Save-State
+        Write-Log ('ACTION next cycle=' + $script:cycle + ' click=' + $cx + ',' + $cy)
         [ClickHelper]::Click($cx, $cy)
         $script:cycle = $script:cycle + 1
         $script:cool = 10
@@ -1818,6 +1821,14 @@ function Test-TocOpen {
     } catch { return $false }
 }
 
+function Write-Log([string]$msg) {
+    try {
+        $p = Join-Path $PSScriptRoot '강의넘김_로그.txt'
+        $line = (Get-Date).ToString('MM-dd HH:mm:ss') + ' | ' + $msg
+        [System.IO.File]::AppendAllText($p, $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
+}
+
 $timerTick = New-Object System.Windows.Forms.Timer
 $timerTick.Interval = 2000
 $timerTick.Add_Tick({
@@ -1875,6 +1886,7 @@ $timerTick.Add_Tick({
         $lblBot.Text = '아래 재생바: 못 찾음'
     }
 
+    Write-Log ("T cycle={0} p2={1} wf={2} found={3} y={4} x0={5} x1={6} fill={7:0.000} L={8:0.000} R={9:0.000} grn={10:0.000} blu={11:0.000} bot={12:0.000} gS={13} lS={14}" -f $script:cycle, [int]$script:page2, [int]$script:waitFill, [int]$m.topFound, $m.topY, $m.topX0, $m.topX1, $topFill, $m.topFillL, $m.topFillR, $topGreen, $m.topBlue, $botFill, $script:greenStreak, $script:leftStreak)
     # 0-1) 페이지를 넘긴 뒤(2쪽): 아래 재생바는 보지 않는다. 맨 위 바가 다 차면 다음 강의로.
     #      2쪽에서 막대가 안 차도 왼쪽 화살표(<)로 돌아가지 않고 그대로 기다린다.
     if ($script:page2) {
